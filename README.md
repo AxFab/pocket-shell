@@ -1,8 +1,16 @@
-**Pocket Shell** — an interactive REPL for exploring a [pocket-db](https://www.npmjs.com/package/@axfab/pocket-db)
-file, in the spirit of `mongosh` but with **zero server**: no daemon to start, just point it at a `.pdb` file.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/pocket-db-dk.svg">
+    <img src="docs/pocket-db.svg" alt="pocket-db" width="240">
+  </picture>
+</p>
+
+<h3 align="center">pocket-shell</h3>
+<p align="center"><strong>Try <a href="https://www.npmjs.com/package/@axfab/pocket-db">pocket-db</a> in one command — no install, no server, no code.</strong></p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@axfab/pocket-shell"><img src="https://img.shields.io/npm/v/@axfab/pocket-shell.svg" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/@axfab/pocket-shell"><img src="https://img.shields.io/npm/v/@axfab/pocket-shell.svg" alt="pocket-shell npm version" /></a>
+  <a href="https://www.npmjs.com/package/@axfab/pocket-db"><img src="https://img.shields.io/npm/v/@axfab/pocket-db.svg?label=pocket-db" alt="pocket-db npm version" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen" alt="Node ≥ 18" />
 </p>
@@ -28,7 +36,50 @@ pocket-shell> db.users.find({ role: "admin" })
 pocket-shell> .exit
 ```
 
-No install needed for the demo path above — that zero-friction `npx` invocation is the whole point.
+That's a real [pocket-db](https://github.com/AxFab/pocket-db) database — a single-file, zero-native-dependency,
+MongoDB-style embedded store for Node.js and Electron — created, queried, and closed with nothing installed
+beforehand. No daemon to start (unlike `mongosh`, which needs a running `mongod`), no config, no schema.
+`npx`, a path, and you're querying data.
+
+---
+
+## Why pocket-db
+
+pocket-db is built for apps that need real persistence without a server: Electron & desktop apps, CLI
+tools, local servers, plugins, structured caches, offline-first prototypes.
+
+- 🪶 **Zero native dependencies** — pure TypeScript, no `node-gyp`, no rebuild-per-Electron-version dance
+- 📄 **Single file** — back up your whole database by copying one `.pdb` file
+- 🍃 **MongoDB-style API** — `find` / `insert` / `update` with the query and update operators you already know
+- ⚡ **Append-only writes** — every mutation is a fast sequential append, crash-safe, no full-file reserialisation
+- 🛡️ **Safe reads** — every query returns an independent copy, so mutating a result never corrupts stored data
+- 🚀 **Fast, durable writes** — 40–700× faster than other file-backed stores in its own benchmarks, within ~12% of in-memory SQLite (which isn't even durable)
+
+Full details, the benchmark methodology, and the complete API live in
+**[pocket-db's own README](https://github.com/AxFab/pocket-db#readme)** — this shell is just the fastest way
+to kick the tires before you commit to reading it.
+
+## Using pocket-db in your own project
+
+Once you're sold, it's a two-line integration — no shell involved:
+
+```bash
+npm install @axfab/pocket-db
+```
+
+```ts
+import { pocketDb } from "@axfab/pocket-db";
+
+const db = pocketDb("./data.pdb");
+const users = db.collection("users");
+
+users.insertOne({ name: "Ada", role: "admin" });
+const admins = users.find({ role: "admin" }).toArray();
+
+db.close();
+```
+
+Anything you just tried at the `pocket-shell>` prompt is the exact same API, called from your own code.
 
 ---
 
@@ -218,6 +269,18 @@ npm run build   # tsc -> dist/
 npm test        # node's built-in test runner via tsx
 ```
 
+`docs/pocket-db.svg` and `docs/pocket-db-dk.svg` (the logo at the top of this README, light and dark
+variants) are copied from [pocket-db's own `docs/`](https://github.com/AxFab/pocket-db/tree/develop/docs) —
+update them from there if that logo ever changes.
+
 ## License
 
 MIT
+
+---
+
+<p align="center">
+pocket-shell is a companion tool for <a href="https://github.com/AxFab/pocket-db">pocket-db</a>.
+If it got you curious, the real project — code, benchmarks, docs — is there. ⭐ it, file issues, or just
+<code>npm install @axfab/pocket-db</code> and start building.
+</p>
