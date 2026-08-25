@@ -54,7 +54,7 @@ npm install -g @axfab/pocket-shell
 pocket-shell [path] [options]
 
 Arguments:
-  path                  Path to the .pdb file (default: pocket.db). Created automatically if it doesn't exist yet.
+  path                  Path to the .pdb file (default: pocket.pdb). Created automatically if it doesn't exist yet.
 
 Options:
   --eval <code>         Run JS non-interactively against the opened db, print the result, then exit.

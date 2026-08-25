@@ -6,7 +6,7 @@ import { runEval } from "./eval.js";
 import { startRepl } from "./repl.js";
 import { getVersion } from "./version.js";
 
-/** Matches pocket-db's own `open()` default so behavior lines up when no path is given. */
+/** Default filename when no path is given — .pdb to match this package's own file extension convention (pocket-db itself defaults to "pocket.db" when used as a library). */
 const DEFAULT_DATABASE_PATH = "pocket.pdb";
 
 /**

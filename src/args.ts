@@ -2,7 +2,7 @@
 export class CliArgumentError extends Error {}
 
 export interface CliOptions {
-  /** Path to the `.pdb` file. Defaults to `pocket.db` in the current directory when omitted. */
+  /** Path to the `.pdb` file. Defaults to `pocket.pdb` in the current directory when omitted. */
   path?: string;
   /** Code to run non-interactively (`--eval "..."`). When set, the REPL never starts. */
   eval?: string;
@@ -55,7 +55,7 @@ Usage:
   pocket-shell [path] [options]
 
 Arguments:
-  path                  Path to the .pdb file (default: pocket.db). Created automatically if it doesn't exist yet.
+  path                  Path to the .pdb file (default: pocket.pdb). Created automatically if it doesn't exist yet.
 
 Options:
   --eval <code>         Run JS non-interactively against the opened db, print the result, then exit.
