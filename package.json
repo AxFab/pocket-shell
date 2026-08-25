@@ -1,15 +1,56 @@
 {
-  "name": "pocket-shell",
+  "name": "@axfab/pocket-shell",
   "version": "0.1.0",
-  "description": "Interactive shell for pocket-db",
+  "description": "Interactive mongosh-style REPL for pocket-db — zero server, zero friction (npx @axfab/pocket-shell ./data.pdb)",
+  "type": "module",
+  "main": "dist/main.js",
+  "types": "dist/main.d.ts",
+  "bin": {
+    "pocket-shell": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/main.js"
+    }
+  },
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist', {recursive:true,force:true})\"",
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
+    "prepack": "npm run clean && npm run build",
+    "start": "node dist/cli.js",
+    "test": "node --import tsx --test 'tests/*.test.ts'",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "pocket-db",
+    "repl",
+    "shell",
+    "cli",
+    "mongosh",
+    "database",
+    "embedded"
+  ],
   "license": "MIT",
   "author": "Fabien Bavent <fabien.bavent@gmail.com>",
-  "type": "module",
-  "main": "index.ts",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "homepage": "https://pocket-db.axfab.net/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AxFab/pocket-shell.git"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "dependencies": {
     "@axfab/pocket-db": "^0.1.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "tsx": "^4.21.0",
+    "typescript": "^5.4.0"
   }
 }
