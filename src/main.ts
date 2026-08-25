@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { pocketDb } from "@axfab/pocket-db";
 import { CliArgumentError, parseArgs, USAGE } from "./args.js";
+import { EXPORT_USAGE, parseExportArgs, runExport } from "./commands/export.js";
+import { IMPORT_USAGE, parseImportArgs, runImport } from "./commands/import.js";
+import { openReportingNewFile } from "./db.js";
 import { runEval } from "./eval.js";
 import { startRepl } from "./repl.js";
 import { getVersion } from "./version.js";
@@ -17,6 +17,22 @@ const DEFAULT_DATABASE_PATH = "pocket.pdb";
  * Returns the process exit code the caller should use.
  */
 export function run(argv: readonly string[]): number {
+  const [first, ...rest] = argv;
+
+  // "import"/"export" (SPECS.md §6) are subcommands of the main binary, as
+  // well as their own dedicated bin aliases (pocket-shell-import/-export —
+  // see cli-import.ts/cli-export.ts, which call run() with the subcommand
+  // already prepended). A file literally named "import" or "export" can't be
+  // opened by position here; pass its path explicitly some other way (e.g.
+  // "./import") — the same reserved-word trade-off other CLIs with
+  // subcommands (git, npm, ...) make.
+  if (first === "import") {
+    return dispatchImport(rest);
+  }
+  if (first === "export") {
+    return dispatchExport(rest);
+  }
+
   let options;
   try {
     options = parseArgs(argv);
@@ -41,22 +57,13 @@ export function run(argv: readonly string[]): number {
   }
 
   const dbPath = options.path ?? DEFAULT_DATABASE_PATH;
-  // pocket-db creates the file silently if it's missing (see
-  // FileStorage.open) rather than erroring — SPECS.md §4.4 asks that this be
-  // surfaced explicitly instead of happening invisibly, sqlite3-CLI style,
-  // without requiring an interactive confirmation that would break --eval/CI use.
-  const isNewFile = !existsSync(dbPath);
 
   let db;
   try {
-    db = pocketDb(dbPath);
+    db = openReportingNewFile(dbPath);
   } catch (err) {
     console.error(`Could not open "${dbPath}": ${(err as Error).message}`);
     return 1;
-  }
-
-  if (isNewFile) {
-    console.log(`No existing database at ${resolve(dbPath)} — created a new one.`);
   }
 
   if (options.eval !== undefined) {
@@ -65,4 +72,38 @@ export function run(argv: readonly string[]): number {
 
   startRepl({ db, dbPath });
   return 0;
+}
+
+function dispatchImport(argv: readonly string[]): number {
+  try {
+    const parsed = parseImportArgs(argv);
+    if (parsed.help) {
+      console.log(IMPORT_USAGE);
+      return 0;
+    }
+    return runImport(parsed.options);
+  } catch (err) {
+    if (err instanceof CliArgumentError) {
+      console.error(err.message);
+      return 1;
+    }
+    throw err;
+  }
+}
+
+function dispatchExport(argv: readonly string[]): number {
+  try {
+    const parsed = parseExportArgs(argv);
+    if (parsed.help) {
+      console.log(EXPORT_USAGE);
+      return 0;
+    }
+    return runExport(parsed.options);
+  } catch (err) {
+    if (err instanceof CliArgumentError) {
+      console.error(err.message);
+      return 1;
+    }
+    throw err;
+  }
 }

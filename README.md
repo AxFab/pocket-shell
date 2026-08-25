@@ -48,10 +48,21 @@ For repeated use:
 npm install -g @axfab/pocket-shell
 ```
 
+Installing (globally, or as a project dependency) also links two extra commands, `pocket-shell-import` and
+`pocket-shell-export` — identical to `pocket-shell import`/`pocket-shell export` (see below), just without
+the leading subcommand, for scripts that want a dedicated executable:
+
+```bash
+pocket-shell-import ./data.pdb ./seed.json
+pocket-shell-export ./data.pdb --collection users > users.json
+```
+
 ## Usage
 
 ```
 pocket-shell [path] [options]
+pocket-shell import <path> <file.json> [--collection <name>]
+pocket-shell export <path> [--collection <name>]
 
 Arguments:
   path                  Path to the .pdb file (default: pocket.pdb). Created automatically if it doesn't exist yet.
@@ -127,6 +138,37 @@ public API doesn't expose it outside of opening the file, so pocket-shell doesn'
 the raw file header ourselves would duplicate storage-layer logic that belongs to pocket-db, and would be
 one file-format change away from silently going stale.
 
+### Import / export
+
+```bash
+# One collection, from/to a flat array of documents:
+npx @axfab/pocket-shell import ./data.pdb ./users.json --collection users
+npx @axfab/pocket-shell export ./data.pdb --collection users > users.json
+
+# The whole database at once, keyed by collection name — the two commands round-trip:
+npx @axfab/pocket-shell export ./data.pdb > full-backup.json
+npx @axfab/pocket-shell import ./restored.pdb ./full-backup.json
+```
+
+`export` prints JSON to stdout; redirect it with your shell. It never creates `<path>` — exporting is
+read-only by nature, so a typo'd path fails loudly instead of silently producing an empty export.
+
+`import` loads `<file.json>` into `<path>`, creating `<path>` if it doesn't exist yet (same as the REPL).
+Two shapes are accepted, matching what `export` produces on each side:
+
+- **`--collection <name>`**: `<file.json>` is a JSON array of documents (a bare object is also accepted,
+  as a single document) — all loaded into that one collection.
+- **no `--collection`**: `<file.json>` is a JSON object mapping collection name to an array of documents,
+  e.g. `{ "users": [...], "posts": [...] }` — each key is imported into the matching collection.
+
+Each collection is loaded with a single `insertMany`, which pocket-db validates as a whole batch (document
+ids, unique indexes) before writing anything — so a failing collection leaves nothing partially inserted
+for itself. Collections already imported earlier in the same run stay committed, though, since each is its
+own transaction; a multi-collection import isn't atomic across the whole file.
+
+Run `pocket-shell import --help` / `pocket-shell export --help` for the full rundown. Both are also
+available as their own commands once installed — see [Install](#install).
+
 ### Non-interactive mode
 
 ```bash
@@ -158,11 +200,11 @@ pipe untrusted input into it.
 
 ## Scope
 
-Covers `SPECS.md` "Lot 1" and "Lot 2": open a file, the core CRUD + query surface
+Covers all three `SPECS.md` milestones: open a file, the core CRUD + query surface
 (`insertOne`/`insertMany`/`find`/`findOne`/`updateOne`/`updateMany`/`deleteOne`/`deleteMany`/`getCollections`),
-pretty-printing, history, `--eval`, and advanced management
-(`createIndex`/`dropIndex`/`getIndexes`, `drop()`, `compact()`, `stats()`). `import`/`export` subcommands
-("Lot 3") are intentionally deferred to a later milestone.
+pretty-printing, history and `--eval` ("Lot 1"); advanced management
+(`createIndex`/`dropIndex`/`getIndexes`, `drop()`, `compact()`, `stats()`, "Lot 2"); and `import`/`export`
+("Lot 3").
 
 Also out of scope by design: multiple database files in one session (pocket-db is single-file, so there's
 no `use <db>` the way `mongosh` has across a multi-database server), and any kind of admin/multi-user

@@ -6,7 +6,9 @@
   "main": "dist/main.js",
   "types": "dist/main.d.ts",
   "bin": {
-    "pocket-shell": "dist/cli.js"
+    "pocket-shell": "dist/cli.js",
+    "pocket-shell-import": "dist/cli-import.js",
+    "pocket-shell-export": "dist/cli-export.js"
   },
   "files": [
     "dist"
@@ -33,7 +35,11 @@
     "cli",
     "mongosh",
     "database",
-    "embedded"
+    "embedded",
+    "import",
+    "export",
+    "seed",
+    "migration"
   ],
   "license": "MIT",
   "author": "Fabien Bavent <fabien.bavent@gmail.com>",

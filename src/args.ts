@@ -53,6 +53,8 @@ export const USAGE = `pocket-shell — interactive REPL for pocket-db, in the sp
 
 Usage:
   pocket-shell [path] [options]
+  pocket-shell import <path> <file.json> [--collection <name>]
+  pocket-shell export <path> [--collection <name>]
 
 Arguments:
   path                  Path to the .pdb file (default: pocket.pdb). Created automatically if it doesn't exist yet.
@@ -63,9 +65,28 @@ Options:
   -h, --help             Show this help and exit.
   -v, --version          Show the installed version and exit.
 
+Commands:
+  import <path> <file.json> [--collection <name>]
+                         Load JSON documents into <path>, creating it if it doesn't exist.
+                         --collection <name>: <file.json> is an array of documents, loaded into that
+                         collection. Omitted: <file.json> is an object mapping collection name to an array
+                         of documents — the shape "export" (without --collection) produces.
+                         Run "pocket-shell import --help" for details.
+
+  export <path> [--collection <name>]
+                         Print JSON to stdout (redirect it yourself, e.g. > out.json). Never creates <path>.
+                         --collection <name>: a JSON array of that collection. Omitted: a JSON object with
+                         one array per collection.
+                         Run "pocket-shell export --help" for details.
+
+  Once installed (not just via npx), both are also available as their own commands, no leading
+  "import"/"export" needed: pocket-shell-import <path> <file.json> [...], pocket-shell-export <path> [...].
+
 Examples:
   npx @axfab/pocket-shell ./data.pdb
   npx @axfab/pocket-shell ./data.pdb --eval "db.users.find({ role: 'admin' })"
+  npx @axfab/pocket-shell import ./data.pdb ./seed.json
+  npx @axfab/pocket-shell export ./data.pdb --collection users > users.json
 
 Inside the REPL, "db" is injected in scope. db.<collection> is shorthand for db.collection("<collection>"),
 so db.users.find(...) works exactly like db.collection("users").find(...). Type .help for REPL commands

@@ -1,4 +1,6 @@
-import type { Collection, Database } from "@axfab/pocket-db";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { pocketDb, type Collection, type Database } from "@axfab/pocket-db";
 
 /** `db` as exposed inside the REPL/eval context: the real Database plus `db.<collection>` shorthand. */
 export type DbProxy = Database & Record<string, Collection>;
@@ -30,6 +32,25 @@ export function wrapDatabase(db: Database): DbProxy {
       return (target as unknown as Database).collection(prop);
     },
   }) as DbProxy;
+}
+
+/**
+ * Opens `path` with pocket-db, printing a note if doing so created a new
+ * file — pocket-db creates a missing file silently rather than erroring, and
+ * SPECS.md §4.4 asks that this be surfaced instead of happening invisibly.
+ *
+ * Shared by every entry point that's allowed to create a database (the REPL,
+ * `--eval`, and `import`). `export` deliberately does NOT use this — export
+ * is read-only by nature, so it should never conjure an empty database out
+ * of a typo'd path (see `runExport`).
+ */
+export function openReportingNewFile(path: string): Database {
+  const isNewFile = !existsSync(path);
+  const db = pocketDb(path);
+  if (isNewFile) {
+    console.log(`No existing database at ${resolve(path)} — created a new one.`);
+  }
+  return db;
 }
 
 /**
