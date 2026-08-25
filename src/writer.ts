@@ -26,6 +26,37 @@ function isTabularArray(value: unknown): value is Record<string, unknown>[] {
   );
 }
 
+/**
+ * Field names that hold a byte count on `Database.stats()` / `Collection.stats()`
+ * results (see pocket-db's `StorageStatsCore`/`DatabaseStats`/`CollectionStats`).
+ * Used to annotate those fields with a human-readable size, mongosh-style.
+ */
+const BYTE_FIELD_NAMES = new Set(["sizeOnDisk", "liveBytes", "deadBytes"]);
+
+/** A plain object carrying at least one recognized byte-count field — a stats() result. */
+function isStatsLike(value: unknown): value is Record<string, unknown> {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).some((key) => BYTE_FIELD_NAMES.has(key))
+  );
+}
+
+function humanizeBytes(bytes: number): string {
+  if (!Number.isFinite(bytes)) return String(bytes);
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = Math.abs(bytes);
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex++;
+  }
+  const magnitude = unitIndex === 0 ? `${value}` : value.toFixed(value < 10 ? 2 : 1);
+  const sign = bytes < 0 ? "-" : "";
+  return `${sign}${magnitude} ${units[unitIndex]}`;
+}
+
 function truncateString(value: string): string {
   if (value.length <= MAX_STRING_LENGTH) return value;
   const omitted = value.length - MAX_STRING_LENGTH;
@@ -62,11 +93,31 @@ function renderTable(rows: Record<string, unknown>[]): string {
 }
 
 /**
- * Builds the REPL/eval output formatter described in SPECS.md §4.2:
+ * Renders a `db.stats()` / `db.<collection>.stats()` result (SPECS.md §5)
+ * mongosh-style: one field per line, with byte-count fields annotated with
+ * a human-readable size next to the raw number. Deliberately hand-formatted
+ * rather than routed through `util.inspect` so the annotation reads as part
+ * of the value instead of a quoted string next to it.
+ */
+function renderStats(stats: Record<string, unknown>): string {
+  const useColors = process.stdout.isTTY;
+  const lines = Object.entries(stats).map(([key, value]) => {
+    if (BYTE_FIELD_NAMES.has(key) && typeof value === "number") {
+      return `  ${key}: ${value} (${humanizeBytes(value)})`;
+    }
+    return `  ${key}: ${inspect(value, { colors: useColors, depth: null })}`;
+  });
+  return `{\n${lines.join(",\n")}\n}`;
+}
+
+/**
+ * Builds the REPL/eval output formatter described in SPECS.md §4.2 and §5:
  *  - a `Cursor` (e.g. a bare `db.users.find(...)`) is materialized with
  *    `.toArray()` before display, so it reads like mongosh's implicit
  *    cursor printing instead of dumping internal cursor state;
  *  - an array of plain documents renders as a table;
+ *  - a `stats()` result (has a byte-count field) renders with human-readable
+ *    sizes alongside the raw byte counts, mongosh-`db.stats()`-style;
  *  - everything else falls back to `util.inspect` with colors and a
  *    depth of null, matching the spec's "native Node, no chalk" choice;
  *  - long strings are truncated everywhere so one bloated field can't
@@ -77,6 +128,10 @@ export function formatValue(output: unknown): string {
 
   if (isTabularArray(value)) {
     return renderTable(truncateDeep(value) as Record<string, unknown>[]);
+  }
+
+  if (isStatsLike(value)) {
+    return renderStats(truncateDeep(value) as Record<string, unknown>);
   }
 
   return inspect(truncateDeep(value), {

@@ -97,3 +97,22 @@ test("run: --eval finds documents inserted through the db.<collection> shorthand
   assert.match(stdout, /label/);
   assert.match(stdout, /'a'/);
 });
+
+test("run: --eval exercises Lot 2 management commands end-to-end", () => {
+  const dbPath = join(dir, "lot2.pdb");
+  captureOutput(() => run([dbPath, "--eval", "db.users.createIndex('email', { type: 'string', unique: true })"]));
+  captureOutput(() => run([dbPath, "--eval", "db.users.insertOne({ email: 'ada@example.com' })"]));
+
+  const { stdout: indexes } = captureOutput(() => run([dbPath, "--eval", "db.users.getIndexes()"]));
+  assert.match(indexes, /email/);
+
+  captureOutput(() => run([dbPath, "--eval", "db.users.deleteMany({})"]));
+  const { code: compactCode } = captureOutput(() => run([dbPath, "--eval", "db.compact()"]));
+  assert.equal(compactCode, 0);
+
+  const { stdout: statsOut } = captureOutput(() => run([dbPath, "--eval", "db.stats()"]));
+  assert.match(statsOut, /sizeOnDisk: \d+ \(/);
+
+  const { stdout: dropOut } = captureOutput(() => run([dbPath, "--eval", "db.users.drop()"]));
+  assert.match(dropOut, /acknowledged: true/);
+});

@@ -22,7 +22,7 @@ export function startRepl({ db, dbPath }: StartReplOptions): repl.REPLServer {
   const close = createDbCloser(db);
 
   console.log(`pocket-shell — connected to ${dbPath}`);
-  console.log('"db" is ready. Try: db.getCollections(), db.<collection>.find(), .help, .exit\n');
+  console.log('"db" is ready. Try: db.getCollections(), db.<collection>.find(), db.stats(), .help, .exit\n');
 
   const server = repl.start({
     prompt: "pocket-shell> ",

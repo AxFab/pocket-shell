@@ -13,7 +13,7 @@ npx @axfab/pocket-shell ./data.pdb
 
 ```
 pocket-shell — connected to ./data.pdb
-"db" is ready. Try: db.getCollections(), db.<collection>.find(), .help, .exit
+"db" is ready. Try: db.getCollections(), db.<collection>.find(), db.stats(), .help, .exit
 
 pocket-shell> db.users.insertOne({ name: "Ada", role: "admin" })
 { acknowledged: true, insertedId: '...' }
@@ -80,12 +80,52 @@ db.getCollections();
 here reimplements them. A bare cursor (e.g. `db.users.find(...)` with no `.toArray()`) is materialized
 automatically for display, mongosh-style, so you rarely need to call `.toArray()` yourself at the prompt.
 
-Results print through a custom writer: arrays of documents render as a table, everything else through
+Results print through a custom writer: arrays of documents render as a table, `stats()` results print
+with human-readable byte sizes next to the raw numbers (see below), everything else through
 `util.inspect` with colors — no `chalk`, no extra dependency. Long strings are truncated so one bloated
 field can't flood the terminal.
 
 Command history persists across sessions in `~/.pocket_shell_history` (Node's built-in `repl` history,
 nothing custom).
+
+### Index management, `compact()`, `drop()`, `stats()`
+
+pocket-db's full `Collection`/`Database` API is available through `db` and `db.<collection>` — pocket-shell
+doesn't gate any of it — including the management surface beyond plain CRUD:
+
+```js
+db.users.createIndex("email", { type: "string", unique: true });
+db.users.getIndexes();
+db.users.dropIndex("email");
+
+db.users.drop();       // drops the collection; re-inserting recreates it, same as pocket-db itself
+db.compact();          // rewrites the file, discarding dead (deleted/updated) records
+
+db.stats();            // database-wide: file size, live/dead byte counts, document & collection counts
+db.users.stats();      // same, scoped to one collection, plus its index count
+```
+
+`db.stats()` and `db.<collection>.stats()` print mongosh-style, with a human-readable size next to every
+byte count:
+
+```
+pocket-shell> db.stats()
+{
+  path: '/path/to/data.pdb',
+  sizeOnDisk: 292 (292 B),
+  collectionCount: 1,
+  documentCount: 2,
+  operationCount: 5,
+  tombstoneCount: 2,
+  liveBytes: 232 (232 B),
+  deadBytes: 48 (48 B)
+}
+```
+
+One thing `db.stats()` does *not* report: the file's serialization format (JSON/BSON/AMF3). pocket-db's
+public API doesn't expose it outside of opening the file, so pocket-shell doesn't fabricate it — reading
+the raw file header ourselves would duplicate storage-layer logic that belongs to pocket-db, and would be
+one file-format change away from silently going stale.
 
 ### Non-interactive mode
 
@@ -118,10 +158,11 @@ pipe untrusted input into it.
 
 ## Scope
 
-This is the MVP (`SPECS.md` "Lot 1"): open a file, the core CRUD + query surface
+Covers `SPECS.md` "Lot 1" and "Lot 2": open a file, the core CRUD + query surface
 (`insertOne`/`insertMany`/`find`/`findOne`/`updateOne`/`updateMany`/`deleteOne`/`deleteMany`/`getCollections`),
-pretty-printing, history, and `--eval`. Index management, `db.compact()`/`db.stats()`, and
-`import`/`export` subcommands are intentionally deferred to later milestones.
+pretty-printing, history, `--eval`, and advanced management
+(`createIndex`/`dropIndex`/`getIndexes`, `drop()`, `compact()`, `stats()`). `import`/`export` subcommands
+("Lot 3") are intentionally deferred to a later milestone.
 
 Also out of scope by design: multiple database files in one session (pocket-db is single-file, so there's
 no `use <db>` the way `mongosh` has across a multi-database server), and any kind of admin/multi-user
