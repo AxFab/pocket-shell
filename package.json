@@ -1,0 +1,15 @@
+{
+  "name": "pocket-shell",
+  "version": "0.1.0",
+  "description": "Interactive shell for pocket-db",
+  "license": "MIT",
+  "author": "Fabien Bavent <fabien.bavent@gmail.com>",
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "@axfab/pocket-db": "^0.1.5"
+  }
+}
