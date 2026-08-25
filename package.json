@@ -11,8 +11,14 @@
     "pocket-shell-export": "dist/cli-export.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "llms.txt"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./dist/main.d.ts",
