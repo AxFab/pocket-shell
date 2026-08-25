@@ -47,17 +47,31 @@ export function startRepl({ db, dbPath }: StartReplOptions): repl.REPLServer {
     process.exit(0);
   });
 
-  // The REPL's own raw-mode terminal handling intercepts Ctrl+C before it
-  // becomes an OS SIGINT, so it has to be handled on the server instance
-  // rather than via process.on("SIGINT"). Kept deliberately simple: a single
-  // Ctrl+C closes the database and exits, same as ".exit" — no mongosh-style
-  // "press twice" affordance, since SPECS.md only asks for a clean shutdown.
+  // In an interactive TTY session, the REPL's own raw-mode terminal handling
+  // intercepts Ctrl+C and re-emits it as this "SIGINT" event on the server
+  // instance instead of letting it reach the process as a real OS signal.
+  // Kept deliberately simple: a single Ctrl+C closes the database and exits,
+  // same as ".exit" — no mongosh-style "press twice" affordance, since
+  // SPECS.md only asks for a clean shutdown.
   server.on("SIGINT", () => {
     close();
     process.exit(0);
   });
 
-  // Unlike Ctrl+C, SIGTERM (e.g. `kill`) still reaches the process normally.
+  // In a non-TTY session (input piped or redirected, e.g. in a script or a
+  // test harness), there's no raw-mode interception, so a SIGINT reaches the
+  // process directly and — without a handler — kills it before `close()` can
+  // run, same as an unhandled SIGTERM would (verified empirically: without
+  // this, bash reports the child "Interrupt"ed rather than exiting cleanly).
+  // Registering both this and the server-level handler above covers
+  // interactive and piped sessions alike; createDbCloser()'s idempotence
+  // means it's safe even on the rare TTY where both end up firing.
+  process.on("SIGINT", () => {
+    close();
+    process.exit(0);
+  });
+
+  // SIGTERM (e.g. `kill`) always reaches the process normally, TTY or not.
   process.on("SIGTERM", () => {
     close();
     process.exit(0);

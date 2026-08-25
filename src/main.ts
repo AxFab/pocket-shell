@@ -39,8 +39,7 @@ export function run(argv: readonly string[]): number {
   } catch (err) {
     if (err instanceof CliArgumentError) {
       console.error(err.message);
-      console.error("");
-      console.error(USAGE);
+      console.error('\nRun "pocket-shell --help" for usage.');
       return 1;
     }
     throw err;
@@ -85,6 +84,7 @@ function dispatchImport(argv: readonly string[]): number {
   } catch (err) {
     if (err instanceof CliArgumentError) {
       console.error(err.message);
+      console.error('\nRun "pocket-shell import --help" for usage.');
       return 1;
     }
     throw err;
@@ -102,6 +102,7 @@ function dispatchExport(argv: readonly string[]): number {
   } catch (err) {
     if (err instanceof CliArgumentError) {
       console.error(err.message);
+      console.error('\nRun "pocket-shell export --help" for usage.');
       return 1;
     }
     throw err;

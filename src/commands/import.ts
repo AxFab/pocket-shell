@@ -64,7 +64,7 @@ export function parseImportArgs(argv: readonly string[]): ParsedImportArgs {
   }
 
   if (dbPath === undefined || file === undefined) {
-    throw new CliArgumentError(`Missing arguments.\n\n${IMPORT_USAGE}`);
+    throw new CliArgumentError("Missing arguments: <path> and <file.json> are required.");
   }
 
   const options: ImportOptions = { dbPath, file };

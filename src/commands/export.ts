@@ -58,7 +58,7 @@ export function parseExportArgs(argv: readonly string[]): ParsedExportArgs {
   }
 
   if (dbPath === undefined) {
-    throw new CliArgumentError(`Missing arguments.\n\n${EXPORT_USAGE}`);
+    throw new CliArgumentError("Missing arguments: <path> is required.");
   }
 
   const options: ExportOptions = { dbPath };

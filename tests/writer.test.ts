@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { pocketDb } from "@axfab/pocket-db";
 import { formatValue, MAX_STRING_LENGTH } from "../src/writer.js";
+
+let dir: string;
+
+before(() => {
+  dir = mkdtempSync(join(tmpdir(), "pocket-shell-writer-test-"));
+});
+
+after(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
 
 test("formatValue: array of plain documents renders as a table", () => {
   const output = formatValue([
@@ -92,4 +106,71 @@ test("formatValue: an ordinary document is not mistaken for a stats object", () 
   const output = formatValue({ name: "Ada", role: "admin" });
   assert.match(output, /name: 'Ada'/);
   assert.doesNotMatch(output, /\(\d/);
+});
+
+test("formatValue: a document that merely has a byte-count-named field is not mistaken for stats", () => {
+  // Has one of the byte-count field names but none of the surrounding stats()
+  // shape — the old "any recognized byte field present" check would have
+  // wrongly annotated this; matching the whole shape must not.
+  const output = formatValue({ label: "cache entry", liveBytes: 42, owner: "ada" });
+  assert.match(output, /liveBytes: 42/);
+  assert.doesNotMatch(output, /liveBytes: 42 \(/);
+});
+
+test("formatValue: a near-miss stats shape (one field missing) is not mistaken for stats", () => {
+  const almostCollectionStats = {
+    name: "users",
+    documentCount: 2,
+    indexCount: 0,
+    operationCount: 2,
+    tombstoneCount: 0,
+    liveBytes: 128,
+    // deadBytes deliberately omitted
+  };
+  const output = formatValue(almostCollectionStats);
+  assert.doesNotMatch(output, /liveBytes: 128 \(/);
+});
+
+test("formatValue: a stats shape plus one extra field is not mistaken for stats", () => {
+  const output = formatValue({
+    name: "users",
+    documentCount: 2,
+    indexCount: 0,
+    operationCount: 2,
+    tombstoneCount: 0,
+    liveBytes: 128,
+    deadBytes: 0,
+    extra: "unexpected field",
+  });
+  assert.doesNotMatch(output, /liveBytes: 128 \(/);
+});
+
+test("formatValue: real db.stats()/collection.stats() output from pocket-db is still recognized (API drift guard)", () => {
+  // Every other stats() test above renders hand-built fixtures shaped like
+  // DatabaseStats/CollectionStats — useful for pinning down formatting
+  // behavior, but they'd stay green even if pocket-db's actual stats() shape
+  // drifted out from under isStatsLike()'s hardcoded key lists. This test
+  // calls the real @axfab/pocket-db package and checks its real output is
+  // still byte-annotated: if a future pocket-db version adds, removes, or
+  // renames a stats() field, this is the test that catches it — the fix is
+  // to update DATABASE_STATS_KEYS/COLLECTION_STATS_KEYS in src/writer.ts.
+  const dbPath = join(dir, "stats-api-check.pdb");
+  const db = pocketDb(dbPath);
+  db.collection("users").insertMany([{ name: "Ada" }, { name: "Bob" }]);
+  db.collection("users").createIndex("name", { type: "string" });
+
+  const dbStatsOutput = formatValue(db.stats());
+  assert.match(dbStatsOutput, /sizeOnDisk: \d+ \(/, "db.stats() was not recognized as stats-like — did pocket-db change DatabaseStats's fields?");
+  assert.match(dbStatsOutput, /liveBytes: \d+ \(/);
+  assert.match(dbStatsOutput, /deadBytes: \d+ \(/);
+
+  const collectionStatsOutput = formatValue(db.collection("users").stats());
+  assert.match(
+    collectionStatsOutput,
+    /liveBytes: \d+ \(/,
+    "collection.stats() was not recognized as stats-like — did pocket-db change CollectionStats's fields?",
+  );
+  assert.match(collectionStatsOutput, /deadBytes: \d+ \(/);
+
+  db.close();
 });

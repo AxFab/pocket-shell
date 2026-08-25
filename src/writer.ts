@@ -33,14 +33,51 @@ function isTabularArray(value: unknown): value is Record<string, unknown>[] {
  */
 const BYTE_FIELD_NAMES = new Set(["sizeOnDisk", "liveBytes", "deadBytes"]);
 
-/** A plain object carrying at least one recognized byte-count field — a stats() result. */
+/**
+ * The exact property sets of pocket-db's two stats() result shapes (see
+ * `StorageStatsCore`/`DatabaseStats`/`CollectionStats`) — confirmed against
+ * the actual runtime output of `db.stats()` / `collection.stats()`, not just
+ * the type declarations.
+ *
+ * Matching the whole shape (not just "has a byte-count field") is what keeps
+ * an ordinary document from ever being mistaken for a stats() result: it
+ * would need to have exactly these 7 or 8 field names, and no others, to
+ * match. The trade-off is that a future pocket-db version adding a field to
+ * either shape would stop matching here — but that fails safe, falling back
+ * to the plain `util.inspect` rendering below rather than misrendering.
+ */
+const DATABASE_STATS_KEYS = [
+  "collectionCount",
+  "deadBytes",
+  "documentCount",
+  "liveBytes",
+  "operationCount",
+  "path",
+  "sizeOnDisk",
+  "tombstoneCount",
+];
+const COLLECTION_STATS_KEYS = [
+  "deadBytes",
+  "documentCount",
+  "indexCount",
+  "liveBytes",
+  "name",
+  "operationCount",
+  "tombstoneCount",
+];
+const KNOWN_STATS_SIGNATURES = new Set(
+  [DATABASE_STATS_KEYS, COLLECTION_STATS_KEYS].map((keys) => JSON.stringify(keys)),
+);
+
+/** A plain object whose keys exactly match one of pocket-db's stats() shapes. */
 function isStatsLike(value: unknown): value is Record<string, unknown> {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    Object.keys(value).some((key) => BYTE_FIELD_NAMES.has(key))
-  );
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  // Cheap pre-filter before the precise (and slightly more work) check below:
+  // every stats() shape has at least one byte-count field, so this rejects
+  // most ordinary objects immediately.
+  if (!keys.some((key) => BYTE_FIELD_NAMES.has(key))) return false;
+  return KNOWN_STATS_SIGNATURES.has(JSON.stringify([...keys].sort()));
 }
 
 function humanizeBytes(bytes: number): string {
