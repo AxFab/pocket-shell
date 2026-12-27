@@ -9,6 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Requires `@axfab/pocket-db` ^0.3.1 (was ^0.1.5). Two things to know before upgrading:
+
+- **Copy your `.pdb` files before opening them for the first time with this version**, even with `export` or
+  `verify`. If a batch (`insertMany`, `updateMany`, `deleteMany`) was interrupted in a file written by
+  pocket-db 0.2.1 or earlier, the first open may permanently remove writes made after it. The file format is
+  unchanged.
+- **Queries match array fields element-wise** since pocket-db 0.2.0: `{ tags: "x" }` now matches
+  `tags: ["x", "y"]`, and `$ne`/`$nin` are the negation of that.
+
+From the REPL and `--eval`, `db.cloneToFile("./copy.pdb")` (compacted copy) and `db.encrypted` are available.
+
+### Added
+
+- **Encrypted files** — every command opens files created with pocket-db's `encryptionKey`, with the key in the
+  `POCKET_SHELL_KEY` environment variable: the passphrase, or the 64 hexadecimal characters of a raw key. When
+  it is set, new files are created encrypted and files that are not encrypted are refused.
+- **`verify` command** (`pocket-shell verify <path> [--collection <name>]... [--max-errors <n>]`) —
+  wraps pocket-db's `db.verify()`: decodes every live document, prints a per-collection report and the
+  invalid documents, exits `1` if any. Read-only, never creates `<path>`. `db.verify()` is also
+  mentioned in the REPL banner.
+- **Crash recovery notice** — when pocket-db discards an unfinished write or an uncommitted batch on open
+  (`db.recovered`), a warning is printed on stderr, from every entry point.
+
+### Changed
+
+- **`export` orders documents by `_id`.** Since pocket-db 0.2.1 the order of an unsorted `find()` is
+  unspecified (an updated document moves to the end). Exports are now deterministic: same data, same
+  JSON. pocket-db answers `sort({ _id: 1 })` from its primary index, without a read-then-sort.
+
+### Fixed
+
+- **REPL: a SIGINT/SIGTERM received right after the prompt appeared could kill the process** without
+  closing the database (stale lock file). The process-level handlers were registered after
+  `repl.start()` printed the prompt; they are now registered before.
+
 ## [0.1.0] — 2026-08-25
 
 Initial release.

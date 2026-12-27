@@ -4,11 +4,13 @@
 
 `pocket-shell` (npm: `@axfab/pocket-shell`) is a companion CLI to `@axfab/pocket-db`, a single-file, zero-native-dependency, MongoDB-style embedded database for Node.js and Electron. `npx @axfab/pocket-shell ./data.pdb` opens an interactive prompt against any `.pdb` file with nothing installed beforehand — no daemon, no config, no schema.
 
-There is no custom command language: `db` is injected into a genuine Node REPL context, and `db.<collection>` is mongosh-style shorthand for pocket-db's own `db.collection("<collection>")` — every method (`insertOne`/`insertMany`/`find`/`updateOne`/`updateMany`/`deleteOne`/`deleteMany`, `sort`/`limit`/`skip`/`toArray`, `createIndex`/`dropIndex`/`getIndexes`, `drop()`, `compact()`, `stats()`) is pocket-db's real API, not reimplemented. Results print through a writer that renders document arrays as tables and `stats()` results with human-readable byte sizes.
+There is no custom command language: `db` is injected into a genuine Node REPL context, and `db.<collection>` is mongosh-style shorthand for pocket-db's own `db.collection("<collection>")` — every method (`insertOne`/`insertMany`/`find`/`updateOne`/`updateMany`/`deleteOne`/`deleteMany`, `sort`/`limit`/`skip`/`toArray`, `createIndex`/`dropIndex`/`getIndexes`, `drop()`, `compact()`, `stats()`, `verify()`) is pocket-db's real API, not reimplemented. Results print through a writer that renders document arrays as tables and `stats()` results with human-readable byte sizes.
 
-Beyond the REPL: `pocket-shell import <path> <file.json>` / `pocket-shell export <path>` round-trip a whole database to/from JSON (also available as standalone `pocket-shell-import`/`pocket-shell-export` commands), and `--eval "<code>"` runs code non-interactively against the opened database for scripts and CI. A missing `.pdb` path is created automatically (with a printed notice) everywhere except `export`, which is read-only by design. `.exit`, Ctrl+D, Ctrl+C, and `SIGTERM` all close the database cleanly before exiting, interactively or piped.
+Beyond the REPL: `pocket-shell import <path> <file.json>` / `pocket-shell export <path>` round-trip a whole database to/from JSON, ordered by `_id` (also available as standalone `pocket-shell-import`/`pocket-shell-export` commands), `pocket-shell verify <path>` decodes every live document and exits 1 if any is invalid, and `--eval "<code>"` runs code non-interactively against the opened database for scripts and CI. A missing `.pdb` path is created automatically (with a printed notice) everywhere except `export`, which is read-only by design. `.exit`, Ctrl+D, Ctrl+C, and `SIGTERM` all close the database cleanly before exiting, interactively or piped.
 
-Requires Node.js >= 18. MIT licensed. TypeScript, ESM only.
+Encrypted files (pocket-db `encryptionKey`) are opened with the key in the `POCKET_SHELL_KEY` environment variable: the passphrase, or the 64 hex characters of a raw key.
+
+Built on `@axfab/pocket-db` 0.3.x. Requires Node.js >= 18. MIT licensed. TypeScript, ESM only.
 
 ## Docs
 

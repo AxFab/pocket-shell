@@ -21,7 +21,7 @@ npx @axfab/pocket-shell ./data.pdb
 
 ```
 pocket-shell — connected to ./data.pdb
-"db" is ready. Try: db.getCollections(), db.<collection>.find(), db.stats(), .help, .exit
+"db" is ready. Try: db.getCollections(), db.<collection>.find(), db.stats(), db.verify(), .help, .exit
 
 pocket-shell> db.users.insertOne({ name: "Ada", role: "admin" })
 { acknowledged: true, insertedId: '...' }
@@ -114,6 +114,7 @@ pocket-shell-export ./data.pdb --collection users > users.json
 pocket-shell [path] [options]
 pocket-shell import <path> <file.json> [--collection <name>]
 pocket-shell export <path> [--collection <name>]
+pocket-shell verify <path> [--collection <name>]... [--max-errors <n>]
 
 Arguments:
   path                  Path to the .pdb file (default: pocket.pdb). Created automatically if it doesn't exist yet.
@@ -122,6 +123,9 @@ Options:
   --eval <code>         Run JS non-interactively against the opened db, print the result, then exit.
   -h, --help             Show help and exit.
   -v, --version          Show the installed version and exit.
+
+Environment:
+  POCKET_SHELL_KEY       Key of an encrypted database (see "Encrypted files" below).
 ```
 
 ### `db` in scope
@@ -203,6 +207,8 @@ npx @axfab/pocket-shell import ./restored.pdb ./full-backup.json
 
 `export` prints JSON to stdout; redirect it with your shell. It never creates `<path>` — exporting is
 read-only by nature, so a typo'd path fails loudly instead of silently producing an empty export.
+Documents are ordered by `_id` (pocket-db leaves the order of an unsorted `find()` unspecified), so the
+same data always produces the same JSON and backups diff cleanly.
 
 `import` loads `<file.json>` into `<path>`, creating `<path>` if it doesn't exist yet (same as the REPL).
 Two shapes are accepted, matching what `export` produces on each side:
@@ -220,6 +226,23 @@ own transaction; a multi-collection import isn't atomic across the whole file.
 Run `pocket-shell import --help` / `pocket-shell export --help` for the full rundown. Both are also
 available as their own commands once installed — see [Install](#install).
 
+### Verify
+
+```bash
+npx @axfab/pocket-shell verify ./data.pdb
+npx @axfab/pocket-shell verify ./data.pdb --collection users --max-errors 20
+```
+
+Reads and decodes every live document and lists the invalid ones (bad CRC, undecodable body, `_id` or
+collection mismatch), with a per-collection count. Exit code `0` when everything is valid, `1` otherwise —
+handy as a CI or backup sanity check. Read-only, never creates `<path>` (but see
+[Crash recovery](#crash-recovery-notice)). It's a thin wrapper over pocket-db's `db.verify()`, which is also
+callable directly from the REPL.
+
+Why it's useful: opening a database checks every record's CRC and decodes the documents of indexed
+collections, but not the others — a corrupt document in an unindexed collection would otherwise surface
+only when something reads it.
+
 ### Non-interactive mode
 
 ```bash
@@ -235,6 +258,48 @@ interactive session by hand for every recording.
 pocket-db creates a `.pdb` file that doesn't exist yet rather than erroring. `pocket-shell` keeps that
 behavior (so it stays a true zero-friction `npx ./data.pdb` tool, including non-interactively) but prints
 a line telling you a new file was created, so it's never a silent surprise.
+
+### Crash recovery notice
+
+If a previous process crashed mid-write, pocket-db discards what it left unfinished — the last record, or a
+whole uncommitted `insertMany`/`updateMany`/`deleteMany` — when opening the file, and carries on
+(`db.recovered`). `pocket-shell` prints a warning on stderr (REPL, `--eval`, `import`, `export`, `verify`) so
+you know it happened. stderr keeps `export`'s JSON clean.
+
+This repair changes the file and cannot be undone, and any command can trigger it, `export` and `verify`
+included. **Copy your `.pdb` files (`cp data.pdb data.backup.pdb`) before opening them for the first time with
+this version**: in files written by pocket-db 0.2.1 or earlier, writes made after an interrupted batch may be
+removed. See pocket-db's [Upgrading](https://github.com/AxFab/pocket-db#upgrading) section.
+
+### Encrypted files
+
+Files created with pocket-db's `encryptionKey` option need their key in the `POCKET_SHELL_KEY` environment
+variable. It works with every command (REPL, `--eval`, `import`, `export`, `verify`). To type the key without
+showing it or leaving it in your shell history:
+
+```bash
+read -rs POCKET_SHELL_KEY && export POCKET_SHELL_KEY    # type the key, then Enter
+npx @axfab/pocket-shell ./data.pdb
+unset POCKET_SHELL_KEY
+```
+
+The value is the passphrase of the database, or the 64 hexadecimal characters of its raw 32-byte key. While the
+variable is set, a file that doesn't exist yet is created encrypted, with the value as its passphrase, and a
+file that is not encrypted is refused.
+
+`export` prints documents in clear, whatever the source file.
+
+To encrypt an existing file, write an encrypted copy. Keep the new key in a variable: anything typed at the
+prompt is saved in `~/.pocket_shell_history`.
+
+```bash
+read -rs NEW_KEY && export NEW_KEY
+npx @axfab/pocket-shell ./data.pdb \
+  --eval "db.cloneToFile('./encrypted.pdb', { encryptionKey: process.env.NEW_KEY })"
+```
+
+With `POCKET_SHELL_KEY` set to the current key, the same command changes the key of an encrypted file, and
+`encryptionKey: null` writes a copy in clear. There is no key recovery: a lost key means lost data.
 
 ### Clean shutdown
 

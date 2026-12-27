@@ -55,6 +55,7 @@ Usage:
   pocket-shell [path] [options]
   pocket-shell import <path> <file.json> [--collection <name>]
   pocket-shell export <path> [--collection <name>]
+  pocket-shell verify <path> [--collection <name>]... [--max-errors <n>]
 
 Arguments:
   path                  Path to the .pdb file (default: pocket.pdb). Created automatically if it doesn't exist yet.
@@ -64,6 +65,11 @@ Options:
                          Useful for scripts, CI checks, and generating reproducible demo captures.
   -h, --help             Show this help and exit.
   -v, --version          Show the installed version and exit.
+
+Environment:
+  POCKET_SHELL_KEY       Key of an encrypted database: its passphrase, or the 64 hexadecimal characters of a
+                         raw key. Used by every command. When set, a new file is created encrypted, and a
+                         file that is not encrypted is refused.
 
 Commands:
   import <path> <file.json> [--collection <name>]
@@ -76,8 +82,13 @@ Commands:
   export <path> [--collection <name>]
                          Print JSON to stdout (redirect it yourself, e.g. > out.json). Never creates <path>.
                          --collection <name>: a JSON array of that collection. Omitted: a JSON object with
-                         one array per collection.
+                         one array per collection. Documents are ordered by _id (deterministic output).
                          Run "pocket-shell export --help" for details.
+
+  verify <path> [--collection <name>]... [--max-errors <n>]
+                         Decode every live document and report invalid ones. Exit code 1 if any.
+                         Read-only, never creates <path>. Same check as db.verify() inside the REPL.
+                         Run "pocket-shell verify --help" for details.
 
   Once installed (not just via npx), both are also available as their own commands, no leading
   "import"/"export" needed: pocket-shell-import <path> <file.json> [...], pocket-shell-export <path> [...].
@@ -87,6 +98,7 @@ Examples:
   npx @axfab/pocket-shell ./data.pdb --eval "db.users.find({ role: 'admin' })"
   npx @axfab/pocket-shell import ./data.pdb ./seed.json
   npx @axfab/pocket-shell export ./data.pdb --collection users > users.json
+  npx @axfab/pocket-shell verify ./data.pdb
 
 Inside the REPL, "db" is injected in scope. db.<collection> is shorthand for db.collection("<collection>"),
 so db.users.find(...) works exactly like db.collection("users").find(...). Type .help for REPL commands

@@ -22,7 +22,33 @@ export function startRepl({ db, dbPath }: StartReplOptions): repl.REPLServer {
   const close = createDbCloser(db);
 
   console.log(`pocket-shell — connected to ${dbPath}`);
-  console.log('"db" is ready. Try: db.getCollections(), db.<collection>.find(), db.stats(), .help, .exit\n');
+  console.log('"db" is ready. Try: db.getCollections(), db.<collection>.find(), db.stats(), db.verify(), .help, .exit\n');
+
+  // Process-level signal handlers are registered BEFORE repl.start() prints
+  // the first prompt: without a listener, Node leaves SIGINT/SIGTERM to their
+  // default action and the kernel kills the process on the spot, without
+  // close(). Registering them after the prompt left a window where a signal
+  // sent as soon as the prompt appeared (scripts, tests) killed the process
+  // and left the lock file behind.
+  //
+  // In a non-TTY session (input piped or redirected, e.g. in a script or a
+  // test harness), there's no raw-mode interception, so a SIGINT reaches the
+  // process directly and — without a handler — kills it before `close()` can
+  // run, same as an unhandled SIGTERM would (verified empirically: without
+  // this, bash reports the child "Interrupt"ed rather than exiting cleanly).
+  // Registering both this and the server-level handler below covers
+  // interactive and piped sessions alike; createDbCloser()'s idempotence
+  // means it's safe even on the rare TTY where both end up firing.
+  process.on("SIGINT", () => {
+    close();
+    process.exit(0);
+  });
+
+  // SIGTERM (e.g. `kill`) always reaches the process normally, TTY or not.
+  process.on("SIGTERM", () => {
+    close();
+    process.exit(0);
+  });
 
   const server = repl.start({
     prompt: "pocket-shell> ",
@@ -54,25 +80,6 @@ export function startRepl({ db, dbPath }: StartReplOptions): repl.REPLServer {
   // same as ".exit" — no mongosh-style "press twice" affordance, since
   // SPECS.md only asks for a clean shutdown.
   server.on("SIGINT", () => {
-    close();
-    process.exit(0);
-  });
-
-  // In a non-TTY session (input piped or redirected, e.g. in a script or a
-  // test harness), there's no raw-mode interception, so a SIGINT reaches the
-  // process directly and — without a handler — kills it before `close()` can
-  // run, same as an unhandled SIGTERM would (verified empirically: without
-  // this, bash reports the child "Interrupt"ed rather than exiting cleanly).
-  // Registering both this and the server-level handler above covers
-  // interactive and piped sessions alike; createDbCloser()'s idempotence
-  // means it's safe even on the rare TTY where both end up firing.
-  process.on("SIGINT", () => {
-    close();
-    process.exit(0);
-  });
-
-  // SIGTERM (e.g. `kill`) always reaches the process normally, TTY or not.
-  process.on("SIGTERM", () => {
     close();
     process.exit(0);
   });

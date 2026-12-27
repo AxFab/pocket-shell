@@ -59,7 +59,7 @@
     "node": ">=18"
   },
   "dependencies": {
-    "@axfab/pocket-db": "^0.1.5"
+    "@axfab/pocket-db": "^0.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",

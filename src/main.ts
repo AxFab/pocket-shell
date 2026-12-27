@@ -1,6 +1,7 @@
 import { CliArgumentError, parseArgs, USAGE } from "./args.js";
 import { EXPORT_USAGE, parseExportArgs, runExport } from "./commands/export.js";
 import { IMPORT_USAGE, parseImportArgs, runImport } from "./commands/import.js";
+import { parseVerifyArgs, runVerify, VERIFY_USAGE } from "./commands/verify.js";
 import { openReportingNewFile } from "./db.js";
 import { runEval } from "./eval.js";
 import { startRepl } from "./repl.js";
@@ -19,7 +20,7 @@ const DEFAULT_DATABASE_PATH = "pocket.pdb";
 export function run(argv: readonly string[]): number {
   const [first, ...rest] = argv;
 
-  // "import"/"export" (SPECS.md §6) are subcommands of the main binary, as
+  // "import"/"export" (SPECS.md §6) and "verify" are subcommands of the main binary, as
   // well as their own dedicated bin aliases (pocket-shell-import/-export —
   // see cli-import.ts/cli-export.ts, which call run() with the subcommand
   // already prepended). A file literally named "import" or "export" can't be
@@ -31,6 +32,9 @@ export function run(argv: readonly string[]): number {
   }
   if (first === "export") {
     return dispatchExport(rest);
+  }
+  if (first === "verify") {
+    return dispatchVerify(rest);
   }
 
   let options;
@@ -103,6 +107,24 @@ function dispatchExport(argv: readonly string[]): number {
     if (err instanceof CliArgumentError) {
       console.error(err.message);
       console.error('\nRun "pocket-shell export --help" for usage.');
+      return 1;
+    }
+    throw err;
+  }
+}
+
+function dispatchVerify(argv: readonly string[]): number {
+  try {
+    const parsed = parseVerifyArgs(argv);
+    if (parsed.help) {
+      console.log(VERIFY_USAGE);
+      return 0;
+    }
+    return runVerify(parsed.options);
+  } catch (err) {
+    if (err instanceof CliArgumentError) {
+      console.error(err.message);
+      console.error('\nRun "pocket-shell verify --help" for usage.');
       return 1;
     }
     throw err;
