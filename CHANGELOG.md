@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+Requires `@axfab/pocket-db` ^0.4.0.
+
+## [0.2.0] - 2026-12-26
+
 Requires `@axfab/pocket-db` ^0.3.1 (was ^0.1.5). Two things to know before upgrading:
 
 - **Copy your `.pdb` files before opening them for the first time with this version**, even with `export` or
