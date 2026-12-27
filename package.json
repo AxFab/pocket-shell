@@ -1,6 +1,6 @@
 {
   "name": "@axfab/pocket-shell",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Interactive mongosh-style REPL for pocket-db — zero server, zero friction (npx @axfab/pocket-shell ./data.pdb)",
   "type": "module",
   "main": "dist/main.js",
